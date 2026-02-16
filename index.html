@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GIS Project - Modern Glass Design</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root{
+      --bg1:#0b1020;
+      --bg2:#0b1b3a;
+      --glass: rgba(255,255,255,0.08);
+      --glass2: rgba(255,255,255,0.12);
+      --border: rgba(255,255,255,0.14);
+      --text: rgba(255,255,255,0.92);
+      --muted: rgba(255,255,255,0.70);
+      --shadow: 0 18px 60px rgba(0,0,0,0.45);
+      --radius: 22px;
+    }
+    *{ box-sizing:border-box; }
+    html, body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color: var(--text);
+      background:
+        radial-gradient(900px 600px at 20% 10%, rgba(99,102,241,0.28), transparent 55%),
+        radial-gradient(900px 600px at 80% 20%, rgba(34,197,94,0.18), transparent 55%),
+        radial-gradient(900px 600px at 60% 90%, rgba(59,130,246,0.22), transparent 55%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+      overflow-x:hidden;
+    }
+
+    /* Decorative bubbles */
+    .bubble{
+      position:absolute; border-radius:999px;
+      background: rgba(255,255,255,0.08);
+      border:1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+      pointer-events:none;
+    }
+    .b1{ width:180px; height:180px; left:-40px; bottom:120px; }
+    .b2{ width:120px; height:120px; right:120px; top:110px; }
+    .b3{ width:220px; height:220px; right:-90px; bottom:40px; }
+
+    .wrap{
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 26px 18px 60px;
+      position: relative;
+    }
+
+    .glass{
+      background: var(--glass);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: var(--radius);
+    }
+
+    /* Navbar */
+    .nav{
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 18px 18px;
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px;
+      font-weight:900;
+      font-size: 22px;
+    }
+    .logo{
+      width:44px; height:44px; border-radius:14px;
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.14);
+      display:grid; place-items:center;
+    }
+    .dotgrid{
+      width:22px; height:22px; display:grid;
+      grid-template-columns: repeat(3,1fr);
+      gap:3px;
+    }
+    .dotgrid span{
+      width:6px; height:6px; border-radius:99px;
+      background: rgba(255,255,255,0.75);
+      opacity:0.9;
+    }
+
+    .navlinks{ display:flex; gap:10px; align-items:center; }
+    .tab{
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-weight:700;
+      cursor:pointer;
+      transition: transform .12s ease, background .12s ease;
+      user-select:none;
+    }
+    .tab:hover{ background: rgba(255,255,255,0.12); transform: translateY(-1px); }
+    .tab.active{
+      background: rgba(255,255,255,0.16);
+      border-color: rgba(255,255,255,0.18);
+    }
+
+    /* Hero */
+    .hero{
+      margin-top: 22px;
+      padding: 26px;
+      display:grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 24px;
+      align-items:center;
+    }
+    .heroMedia{
+      border-radius: 18px;
+      overflow:hidden;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      min-height: 240px;
+      position:relative;
+    }
+    .heroMedia img{
+      width:100%; height:100%;
+      object-fit: cover;
+      display:block;
+      opacity: 0.95;
+    }
+    .heroMedia::after{
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.0), rgba(0,0,0,0.22));
+    }
+    .heroText h1{
+      margin:0;
+      font-size: 44px;
+      line-height: 1.05;
+      letter-spacing: -0.5px;
+    }
+    .heroText p{
+      margin: 14px 0 18px;
+      color: var(--muted);
+      line-height: 1.6;
+      font-weight: 600;
+      max-width: 460px;
+    }
+
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.10);
+      color: var(--text);
+      font-weight:800;
+      cursor:pointer;
+      transition: transform .12s ease, background .12s ease;
+      text-decoration:none;
+      user-select:none;
+    }
+    .btn:hover{ background: rgba(255,255,255,0.16); transform: translateY(-1px); }
+
+    /* Cards */
+    .grid3{
+      margin-top: 18px;
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .card{
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      min-height: 120px;
+    }
+    .card .k{ font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,0.65); font-weight: 900; }
+    .card .v{ margin-top: 8px; font-size: 20px; font-weight: 900; }
+    .card .d{ margin-top: 8px; color: rgba(255,255,255,0.70); line-height: 1.5; font-weight: 600; font-size: 13px; }
+
+    /* Sections */
+    .section{ display:none; margin-top: 18px; }
+    .section.active{ display:block; }
+
+    /* Blocks */
+    .block{
+      padding: 18px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .block h2{ margin:0 0 8px; font-size: 22px; letter-spacing:-0.2px; }
+    .block p{ margin:0; color: rgba(255,255,255,0.72); line-height:1.65; font-weight:600; }
+
+    /* Map layout */
+    .mapWrap{
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .side{
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      overflow:hidden;
+    }
+    .side h3{ margin: 0 0 10px; font-size: 16px; font-weight: 900; }
+    .side .muted{ color: rgba(255,255,255,0.70); font-size: 13px; font-weight: 700; line-height:1.4; }
+
+    /* Accordion groups */
+    .group{
+      margin-top:12px;
+      border-radius:14px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(255,255,255,0.06);
+    }
+    .group-title{
+      padding:12px 14px;
+      font-weight:900;
+      cursor:pointer;
+      background:rgba(255,255,255,0.10);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      user-select:none;
+    }
+    .group-title:hover{ background:rgba(255,255,255,0.18); }
+    .arrow{ opacity:0.8; font-weight:900; }
+    .group-body{
+      display:none;
+      padding:12px 14px;
+    }
+    .group-body label{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      padding:6px 0;
+      font-weight:700;
+      color: rgba(255,255,255,0.86);
+      font-size: 13px;
+      gap:12px;
+    }
+    .group-body input{ width:18px; height:18px; }
+
+    #map{
+      height: 520px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.12);
+      overflow:hidden;
+    }
+
+    /* Leaflet styling */
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip{
+      background: rgba(15,23,42,0.90);
+      color: rgba(255,255,255,0.92);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .leaflet-control-zoom a{
+      background: rgba(255,255,255,0.10) !important;
+      color: white !important;
+      border: 1px solid rgba(255,255,255,0.15) !important;
+    }
+    .leaflet-control-attribution{
+      background: rgba(0,0,0,0.35) !important;
+      color: rgba(255,255,255,0.70) !important;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .leaflet-bar a, .leaflet-bar a:hover{ border-bottom: 1px solid rgba(255,255,255,0.12) !important; }
+
+    /* Responsive */
+    @media (max-width: 900px){
+      .hero{ grid-template-columns: 1fr; }
+      .heroText h1{ font-size: 36px; }
+      .grid3{ grid-template-columns: 1fr; }
+      .mapWrap{ grid-template-columns: 1fr; }
+      #map{ height: 420px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="bubble b1"></div>
+  <div class="bubble b2"></div>
+  <div class="bubble b3"></div>
+
+  <div class="wrap">
+
+    <!-- NAVBAR -->
+    <div class="glass nav">
+      <div class="brand">
+        <div class="logo">
+          <div class="dotgrid" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+        <div>GIS Project</div>
+      </div>
+
+      <div class="navlinks">
+        <div class="tab active" data-go="home">Home</div>
+        <div class="tab" data-go="about">About</div>
+        <div class="tab" data-go="map">Map</div>
+        <div class="tab" data-go="contact">Contact</div>
+      </div>
+    </div>
+
+    <!-- HOME -->
+    <section id="home" class="glass hero section active">
+      <div class="heroMedia">
+        <img alt="GIS visual"
+          src="https://images.unsplash.com/photo-1531297484001-80022131f5a1?auto=format&fit=crop&w=1400&q=80">
+      </div>
+
+      <div class="heroText">
+        <h1>Welcome to Our GIS<br/>Project</h1>
+        <p>
+          Explore interactive maps and geospatial data with a modern glass UI.
+          Toggle layers, use satellite basemap, and visualize Ubungo District Atlas outputs.
+        </p>
+        <a class="btn" href="#map" id="btnExplore">Explore Map</a>
+      </div>
+    </section>
+
+    <div class="grid3">
+      <div class="glass card">
+        <div class="k">Project</div>
+        <div class="v">Ubungo District Atlas</div>
+        <div class="d">Landcover, land use, infrastructure, population, NDVI, climate & services.</div>
+      </div>
+      <div class="glass card">
+        <div class="k">Tools</div>
+        <div class="v">GIS + Remote Sensing</div>
+        <div class="d">QGIS/ArcGIS, GEE, field data, and web mapping for storytelling.</div>
+      </div>
+      <div class="glass card">
+        <div class="k">Output</div>
+        <div class="v">Web Map + Dashboard</div>
+        <div class="d">Interactive layers, search, and clean visualization for presentations.</div>
+      </div>
+    </div>
+
+    <!-- ABOUT -->
+    <section id="about" class="glass section">
+      <div class="block">
+        <h2>About</h2>
+        <p>
+          This is a modern single-file WebGIS UI template for Ardhi University GS334 Project III.
+          Replace demo layers with your real GeoJSON (roads, schools, health, NDVI, rainfall, LST, landcover, population etc.).
+        </p>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section id="mapSection" class="glass section">
+      <div class="mapWrap">
+        <div class="side">
+          <h3>Data Portal</h3>
+          <div class="muted">Project layers grouped by theme (accordion).</div>
+
+          <!-- ADMINISTRATIVE -->
+          <div class="group">
+            <div class="group-title" onclick="toggleGroup(this)">
+              Administrative <span class="arrow">▾</span>
+            </div>
+            <div class="group-body">
+              <label>Ubungo Boundary (demo) <input type="checkbox" id="tgBoundary"></label>
+              <label>Wards (demo) <input type="checkbox" id="tgWards" checked></label>
+              <label>Mitaa/Sub-wards (placeholder) <input type="checkbox" id="tgMitaa"></label>
+            </div>
+          </div>
+
+          <!-- ENVIRONMENT -->
+          <div class="group">
+            <div class="group-title" onclick="toggleGroup(this)">
+              Environment & Climate <span class="arrow">▾</span>
+            </div>
+            <div class="group-body">
+              <label>NDVI (placeholder) <input type="checkbox" id="tgNDVI"></label>
+              <label>Rainfall (placeholder) <input type="checkbox" id="tgRain"></label>
+              <label>Air Temperature (placeholder) <input type="checkbox" id="tgTemp"></label>
+              <label>LST (placeholder) <input type="checkbox" id="tgLST"></label>
+              <label>Terrain (placeholder) <input type="checkbox" id="tgTerrain"></label>
+            </div>
+          </div>
+
+          <!-- LAND -->
+          <div class="group">
+            <div class="group-title" onclick="toggleGroup(this)">
+              Land Information <span class="arrow">▾</span>
+            </div>
+            <div class="group-body">
+              <label>Landcover (placeholder) <input type="checkbox" id="tgLandcover"></label>
+              <label>Landcover Change (placeholder) <input type="checkbox" id="tgChange"></label>
+              <label>Land Use (placeholder) <input type="checkbox" id="tgLanduse"></label>
+            </div>
+          </div>
+
+          <!-- INFRASTRUCTURE -->
+          <div class="group">
+            <div class="group-title" onclick="toggleGroup(this)">
+              Infrastructure <span class="arrow">▾</span>
+            </div>
+            <div class="group-body">
+              <label>Roads (demo) <input type="checkbox" id="tgRoads" checked></label>
+              <label>Transport Routes (placeholder) <input type="checkbox" id="tgTransport"></label>
+              <label>Water Supply (placeholder) <input type="checkbox" id="tgWater"></label>
+              <label>Boreholes (placeholder) <input type="checkbox" id="tgBoreholes"></label>
+            </div>
+          </div>
+
+          <!-- SOCIAL -->
+          <div class="group">
+            <div class="group-title" onclick="toggleGroup(this)">
+              Social Services <span class="arrow">▾</span>
+            </div>
+            <div class="group-body">
+              <label>Health Centres (demo) <input type="checkbox" id="tgHealth"></label>
+              <label>Police Stations (demo) <input type="checkbox" id="tgPolice"></label>
+              <label>Primary Schools (demo) <input type="checkbox" id="tgPrimary"></label>
+              <label>Secondary Schools (demo) <input type="checkbox" id="tgSecondary"></label>
+            </div>
+          </div>
+
+          <!-- POPULATION -->
+          <div class="group">
+            <div class="group-title" onclick="toggleGroup(this)">
+              Population <span class="arrow">▾</span>
+            </div>
+            <div class="group-body">
+              <label>Population Density (placeholder) <input type="checkbox" id="tgPop"></label>
+            </div>
+          </div>
+
+          <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn" id="btnZoomUbungo">Zoom Ubungo</button>
+            <button class="btn" id="btnReset">Reset</button>
+          </div>
+
+          <div style="margin-top:12px;" class="muted">
+            Basemaps (Street/Satellite) need internet.
+          </div>
+        </div>
+
+        <div>
+          <div id="map"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section id="contact" class="glass section">
+      <div class="block">
+        <h2>Contact</h2>
+        <p>
+          Ardhi University • Department of Geospatial Sciences and Technology<br/>
+          GS334 Project III • Ubungo District, Dar es Salaam
+        </p>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ---------- Tabs (single-file SPA) ----------
+    const tabs = document.querySelectorAll('.tab');
+
+    function showSection(key){
+      tabs.forEach(t => t.classList.toggle('active', t.dataset.go === key));
+      document.getElementById('home').classList.toggle('active', key === 'home');
+      document.getElementById('about').classList.toggle('active', key === 'about');
+      document.getElementById('mapSection').classList.toggle('active', key === 'map');
+      document.getElementById('contact').classList.toggle('active', key === 'contact');
+
+      if(key === 'map'){
+        setTimeout(()=>{ if(window._map) window._map.invalidateSize(true); }, 150);
+      }
+    }
+
+    tabs.forEach(t => t.addEventListener('click', ()=> showSection(t.dataset.go)));
+
+    document.getElementById('btnExplore').addEventListener('click', (e)=>{
+      e.preventDefault();
+      showSection('map');
+      document.getElementById('map').scrollIntoView({behavior:'smooth', block:'center'});
+    });
+
+    // ---------- Accordion groups ----------
+    function toggleGroup(titleEl){
+      const body = titleEl.nextElementSibling;
+      body.style.display = (body.style.display === 'block') ? 'none' : 'block';
+    }
+    window.toggleGroup = toggleGroup;
+
+    // ---------- Leaflet Map ----------
+    const map = L.map('map', { zoomControl: true }).setView([-6.65, 39.24], 12);
+    window._map = map;
+
+    // Street basemap (OSM)
+    const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    });
+
+    // Satellite basemap (Esri)
+    const satellite = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: '&copy; Esri World Imagery' }
+    );
+
+    // Default basemap
+    street.addTo(map);
+
+    // Basemap switch control
+    L.control.layers(
+      { "Street Map": street, "Satellite": satellite },
+      null,
+      { position: 'topright' }
+    ).addTo(map);
+
+    // ---------- DEMO DATA (replace with your GeoJSON later) ----------
+    const boundaryGeoJSON = {
+      "type":"FeatureCollection",
+      "features":[
+        {"type":"Feature","properties":{"name":"Ubungo District (demo)"},"geometry":{"type":"Polygon","coordinates":[[
+          [39.12,-6.74],[39.36,-6.74],[39.36,-6.55],[39.12,-6.55],[39.12,-6.74]
+        ]]}}
+      ]
+    };
+
+    const wardsGeoJSON = {
+      "type":"FeatureCollection",
+      "features":[
+        {"type":"Feature","properties":{"name":"Kimara","population":65000},"geometry":{"type":"Polygon","coordinates":[[[39.16,-6.70],[39.24,-6.70],[39.24,-6.64],[39.16,-6.64],[39.16,-6.70]]]}},
+        {"type":"Feature","properties":{"name":"Sinza","population":82000},"geometry":{"type":"Polygon","coordinates":[[[39.22,-6.67],[39.30,-6.67],[39.30,-6.61],[39.22,-6.61],[39.22,-6.67]]]}},
+        {"type":"Feature","properties":{"name":"Mbezi","population":70000},"geometry":{"type":"Polygon","coordinates":[[[39.26,-6.63],[39.34,-6.63],[39.34,-6.57],[39.26,-6.57],[39.26,-6.63]]]}}
+      ]
+    };
+
+    const roadsGeoJSON = {
+      "type":"FeatureCollection",
+      "features":[
+        {"type":"Feature","properties":{"name":"Morogoro Rd (demo)","type":"Trunk"},"geometry":{"type":"LineString","coordinates":[[39.15,-6.66],[39.33,-6.66]]}},
+        {"type":"Feature","properties":{"name":"Sam Nujoma Rd (demo)","type":"Primary"},"geometry":{"type":"LineString","coordinates":[[39.18,-6.71],[39.30,-6.59]]}}
+      ]
+    };
+
+    function makePoints(features, color){
+      return L.geoJSON({"type":"FeatureCollection","features":features}, {
+        pointToLayer: (f, latlng)=> L.circleMarker(latlng, {
+          radius: 6, weight: 1,
+          color: 'rgba(255,255,255,0.70)',
+          fillColor: color, fillOpacity: 0.90
+        }),
+        onEachFeature: (f,l)=> l.bindPopup(`<b>${f.properties.name}</b>`)
+      });
+    }
+
+    const boundaryLayer = L.geoJSON(boundaryGeoJSON, {
+      style:{ color:'rgba(255,255,255,0.85)', weight:2, fillOpacity:0 }
+    });
+
+    const wardsLayer = L.geoJSON(wardsGeoJSON, {
+      style: {
+        color: 'rgba(255,255,255,0.55)',
+        weight: 1,
+        fillColor: 'rgba(99,102,241,0.25)',
+        fillOpacity: 0.40
+      },
+      onEachFeature: (f, l) => l.bindPopup(`<b>${f.properties.name}</b><br/>Population: ${f.properties.population}`)
+    }).addTo(map);
+
+    const roadsLayer = L.geoJSON(roadsGeoJSON, {
+      style: { color: 'rgba(34,197,94,0.75)', weight: 4 },
+      onEachFeature: (f, l) => l.bindPopup(`<b>${f.properties.name}</b><br/>Type: ${f.properties.type}`)
+    }).addTo(map);
+
+    const healthLayer = makePoints([
+      {"type":"Feature","properties":{"name":"Kimara Health Centre (demo)"},"geometry":{"type":"Point","coordinates":[39.22,-6.65]}},
+      {"type":"Feature","properties":{"name":"Sinza Hospital (demo)"},"geometry":{"type":"Point","coordinates":[39.24,-6.63]}}
+    ], 'rgba(34,197,94,0.55)');
+
+    const schoolsLayer = makePoints([
+      {"type":"Feature","properties":{"name":"Kimara Primary (demo)"},"geometry":{"type":"Point","coordinates":[39.21,-6.67]}},
+      {"type":"Feature","properties":{"name":"Sinza Secondary (demo)"},"geometry":{"type":"Point","coordinates":[39.25,-6.64]}}
+    ], 'rgba(59,130,246,0.60)');
+
+    const policeLayer = makePoints([
+      {"type":"Feature","properties":{"name":"Kimara Police Post (demo)"},"geometry":{"type":"Point","coordinates":[39.23,-6.66]}},
+      {"type":"Feature","properties":{"name":"Sinza Police Station (demo)"},"geometry":{"type":"Point","coordinates":[39.26,-6.63]}}
+    ], 'rgba(239,68,68,0.60)');
+
+    // ===== TERRAIN RASTER =====
+const slope = L.imageOverlay(
+  "data/slope.png",
+  [[-6.745, 39.145], [-6.570, 9262480.406664097682]],
+  {opacity:0.6}
+);
+
+const hillshade = L.imageOverlay(
+  "data/hillshade.png",
+  [[-6.745, 39.145], [-6.570, 39.325]],
+  {opacity:0.7}
+);
+
+const aspect = L.imageOverlay(
+  "c:\Users\HP\Desktop\UBUNGO PROJECT\TERRAIN\Aspect.pgw",
+  [[-6.8761543422928773, 39.0069157616230981],
+   [-6.6902030784801365, 39.2543117908696146]],
+  {opacity:0.6}
+);
+
+    // ---------- TOGGLES (connected to demo layers) ----------
+    const tgBoundary = document.getElementById('tgBoundary');
+    const tgWards = document.getElementById('tgWards');
+    const tgRoads = document.getElementById('tgRoads');
+    const tgHealth = document.getElementById('tgHealth');
+    const tgPolice = document.getElementById('tgPolice');
+    const tgPrimary = document.getElementById('tgPrimary');
+    const tgSecondary = document.getElementById('tgSecondary');
+
+    tgBoundary.addEventListener('change', ()=> tgBoundary.checked ? boundaryLayer.addTo(map) : map.removeLayer(boundaryLayer));
+    tgWards.addEventListener('change', ()=> tgWards.checked ? wardsLayer.addTo(map) : map.removeLayer(wardsLayer));
+    tgRoads.addEventListener('change', ()=> tgRoads.checked ? roadsLayer.addTo(map) : map.removeLayer(roadsLayer));
+    tgHealth.addEventListener('change', ()=> tgHealth.checked ? healthLayer.addTo(map) : map.removeLayer(healthLayer));
+    tgPolice.addEventListener('change', ()=> tgPolice.checked ? policeLayer.addTo(map) : map.removeLayer(policeLayer));
+
+    document.getElementById("tgTerrain").addEventListener("change", function(){
+  if(this.checked){
+    hillshade.addTo(map);
+    slope.addTo(map);
+  } else {
+    map.removeLayer(hillshade);
+    map.removeLayer(slope);
+  }
+});
+
+document.getElementById("tgTerrain").addEventListener("change", function(){
+  if(this.checked){
+    aspect.addTo(map);
+  } else {
+    map.removeLayer(aspect);
+  }
+});
+
+
+    // Primary/Secondary use same demo schools layer (you will split later)
+    tgPrimary.addEventListener('change', ()=>{
+      if(tgPrimary.checked || tgSecondary.checked) schoolsLayer.addTo(map);
+      else map.removeLayer(schoolsLayer);
+    });
+    tgSecondary.addEventListener('change', ()=>{
+      if(tgPrimary.checked || tgSecondary.checked) schoolsLayer.addTo(map);
+      else map.removeLayer(schoolsLayer);
+    });
+
+    document.getElementById('btnZoomUbungo').addEventListener('click', ()=>{
+      const b = wardsLayer.getBounds();
+      if(b && b.isValid()) map.fitBounds(b.pad(0.2));
+    });
+    document.getElementById('btnReset').addEventListener('click', ()=> map.setView([-6.65, 39.24], 12));
+
+    // Start
+    showSection('home');
+  </script>
+</body>
+</html>
